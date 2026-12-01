@@ -37,7 +37,21 @@ export function httpConfigInterceptor(
   let req = request;
   if (!tokenSet) {
     const token = localStorage.getItem('fundInvestorToken') || localStorage.getItem('authToken');
-    if (token) {
+    // Don't attach a (possibly stale) token on login/OTP routes — these are
+    // pre-auth endpoints that use ECDH encryption, not session-key encryption.
+    // A leftover expired token would cause the backend decrypt middleware to
+    // pick the wrong decryption path and fail with "Decryption failed".
+    const isPreAuthRoute = req.url.includes('/users/login') ||
+      req.url.includes('/users/otp/login') ||
+      req.url.includes('/users/mobile/login') ||
+      req.url.includes('/users/mobile/otp/login') ||
+      req.url.includes('/otp/login') ||
+      req.url.includes('/mpin/login') ||
+      req.url.includes('/users/resend/otp/login') ||
+      req.url.includes('/captcha') ||
+      req.url.includes('/pre-auth/public-key') ||
+      req.url.includes('/session/key-exchange');
+    if (token && !isPreAuthRoute) {
       req = req.clone({
         setHeaders: {
           'x-access-token': token
