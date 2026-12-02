@@ -1,4 +1,4 @@
-<section class="annual-summit">
+<section class="annual-summit" *ngIf="webinar.visible">
   <div class="summit-container">
     <div class="summit-background">
       <img src="./../../../assets/icons/Webinar.png" width="100%" height="100%" alt="Summit background"
@@ -9,12 +9,9 @@
       <div class="summit-content">
         <div class="summit-badge">Webinar</div>
 
-        <h2 class="summit-title">H1 FY27 Investor Update Call</h2>
+        <h2 class="summit-title" *ngIf="webinar.header" [attr.title]="webinar.header">{{ webinar.header }}</h2>
 
-        <p class="summit-description">
-          A structured review of portfolio performance, strategic developments, and market outlook, presented by Baring
-          India's senior partners.
-        </p>
+        <p class="summit-description" *ngIf="webinar.text" [attr.title]="webinar.text">{{ webinar.text }}</p>
       </div>
 
       <div class="summit-cta-container">

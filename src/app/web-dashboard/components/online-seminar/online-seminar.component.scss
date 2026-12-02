@@ -78,6 +78,10 @@
       font-weight: 500;
       line-height: 44px;
       margin: 0;
+      // Text comes from fund config: keep it to the one line the fixed layout has room for
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
     }
 
     .summit-description {
@@ -92,6 +96,12 @@
       font-weight: 400;
       line-height: 15px;
       margin: 0;
+      // Text comes from fund config: 3 lines x 15px fills the 45px box exactly
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+      line-clamp: 3;
+      overflow: hidden;
     }
   }
 
@@ -338,6 +348,13 @@
         margin-bottom: 16px;
         width: auto;
         max-width: none;
+        // Stacked layout grows with the text; cap it so a long config value cannot take over the page
+        height: auto;
+        white-space: normal;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 3;
+        line-clamp: 3;
       }
 
       .summit-description {
@@ -347,6 +364,9 @@
         margin-bottom: 24px;
         width: auto;
         max-width: none;
+        height: auto;
+        -webkit-line-clamp: 5;
+        line-clamp: 5;
       }
     }
 
