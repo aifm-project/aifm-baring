@@ -132,9 +132,9 @@
             </td>
             <td class="company-name-cell" [ngClass]="(company.companyUrl ? 'cursor' : '')"
               (click)="openNewWindow(company)">
-              {{ ((asOfDate >= '2025-12-31' && company.brand) ? company.brand : company.name) }}
+              {{ ((asOfDate >= '2025-12-31' && company.brand) ? company.brand : company.name) | titlecase }}
             </td>
-            <td class="industry">{{ company.industry }}</td>
+            <td class="industry">{{ company.industry | titlecase }}</td>
             <td class="investment text-right">
               {{company.instrument_cost ? (company.instrument_cost | getCurrencyByUnits:true:true:2:true) : '-' }}
             </td>
