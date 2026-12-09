@@ -54,22 +54,41 @@ export class FundSelectorComponent {
         if (this.fundList.length > 0) {
           this.selectedFund = this.fundList[0];
           this.currentFundGuid = this.selectedFund.guid;
+          const hasOwnInvestorGuid = !!(this.selectedFund.isInvestorCard && this.selectedFund.user_guid);
           if(this.selectedFund && this.selectedFund.isInvestorCard && !this.selectedFund.user_guid){
              this.selectedFund = {
             ...this.selectedFund,
             user_guid:this.userDetails.user_guid
           }
           }
-          this.store.dispatch(
-            setFundData({ fundData: this.selectedFund, date: this.inceptionDate })
-          );
-          let skurls = ['/dashboard', '/portfolio'];
-          if (this.router.url == '/dashboard') {
-            this.activeTab = 'PERFORMANCE';
-            this.getAsOfDates('PERFORMANCE');
-          } else if (this.router.url == '/portfolio') {
-            this.activeTab = 'PORTFOLIO';
-            this.getAsOfDates('PORTFOLIO');
+          const publishFund = () => {
+            this.store.dispatch(
+              setFundData({ fundData: this.selectedFund, date: this.inceptionDate })
+            );
+            let skurls = ['/dashboard', '/portfolio'];
+            if (this.router.url == '/dashboard') {
+              this.activeTab = 'PERFORMANCE';
+              this.getAsOfDates('PERFORMANCE');
+            } else if (this.router.url == '/portfolio') {
+              this.activeTab = 'PORTFOLIO';
+              this.getAsOfDates('PORTFOLIO');
+            }
+          };
+          // The first fund needs its own investor token before any data call,
+          // same as onFundSelect(); without it the API answers 200 with empty data.
+          if (hasOwnInvestorGuid) {
+            localStorage.setItem('userGuid', this.selectedFund.user_guid);
+            this.fundService.getFundInvestorToken(this.selectedFund.user_guid).subscribe({
+              next: (response) => {
+                if (response && response.user_token) {
+                  localStorage.setItem('fundInvestorToken', response.user_token);
+                }
+                publishFund();
+              },
+              error: () => publishFund(),
+            });
+          } else {
+            publishFund();
           }
         }
       },
