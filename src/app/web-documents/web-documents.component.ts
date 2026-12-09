@@ -19,6 +19,8 @@ export class WebDocumentsComponent {
   selectedFund: any;
   fundConfig: any;
   previousFundGuid: string = '';
+  // investor token the current document list was loaded with (null = login token only)
+  private loadedInvestorToken: string | null = null;
   public documentTypes: any[] = [];
   public documentList: any = [];
   public allDocuments: any[] = [];
@@ -63,8 +65,14 @@ export class WebDocumentsComponent {
             console.log('Initial load - Setting default filters');
             this.getDocumentTypes();
             this.documentRangeChange({value:'l3m'})
+          } else if (this.loadedInvestorToken !== localStorage.getItem('fundInvestorToken')) {
+            // Same fund, but its investor token arrived after the first load (page refresh):
+            // the list was fetched with the login token and came back empty, so fetch it again.
+            this.getDocumentTypes();
+            this.documentRangeChange({value: this.selectedDateRange});
           }
 
+          this.loadedInvestorToken = localStorage.getItem('fundInvestorToken');
           this.previousFundGuid = fundState.guid;
         }
       });
