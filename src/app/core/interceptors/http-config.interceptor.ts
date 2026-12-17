@@ -14,6 +14,7 @@ import { inject } from '@angular/core';
 import { AuthService } from '../services/auth.service';
 import { NgxSpinnerService } from 'ngx-spinner';
 import { PreAuthEncryptionService } from '../services/pre-auth-encryption.service';
+import { SKIP_LOGOUT_ON_401 } from '../../switch-user/skip-logout-on-401';
 
 // Per-session wire format "ivBase64:ciphertextBase64:tagBase64" (matches the
 // backend's SESSION_FORMAT_REGEX). Used to recognise an encrypted body without
@@ -109,7 +110,7 @@ export function httpConfigInterceptor(
             body: JSON.parse(bytes.toString(Crypto.enc.Utf8)),
           })
         );
-      } else if (error.status == 401) {
+      } else if (error.status == 401 && !request.context.get(SKIP_LOGOUT_ON_401)) {
         authService.logout();
       }
       if (preAuthEncrypt && preAuthCtx.aesKey) {

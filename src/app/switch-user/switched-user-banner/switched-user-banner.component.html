@@ -1,0 +1,22 @@
+@if (viewing) {
+  <section class="su-banner" role="region" aria-label="Viewing as another user">
+    <p class="su-banner__text">
+      <strong>You are viewing as {{ viewing.name }}</strong>
+      <span class="su-banner__meta">({{ viewing.email }})</span>
+      @if (viewing.role) {
+        <span class="su-banner__meta">&middot; {{ viewing.role }}</span>
+      }
+    </p>
+    <div class="su-banner__actions">
+      <button type="button" class="btn btn-sm btn-dark" [disabled]="busy()" (click)="returnToMyAccount()">
+        {{ busy() ? 'Returning' : 'Return to my account' }}
+      </button>
+      @if (expired()) {
+        <button type="button" class="btn btn-sm btn-outline-dark" (click)="signOut()">Sign out</button>
+      }
+    </div>
+    @if (error()) {
+      <p class="su-banner__error" role="alert">{{ error() }}</p>
+    }
+  </section>
+}

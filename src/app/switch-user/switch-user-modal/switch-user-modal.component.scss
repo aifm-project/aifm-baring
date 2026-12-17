@@ -1,0 +1,43 @@
+// Bootstrap's own modal rules are used; these lines only make the CSS-only modal usable
+// (no bootstrap.js is loaded, so display and stacking are set here).
+.su-modal {
+  display: block;
+  overflow-y: auto;
+  z-index: 1055;
+}
+
+.modal-backdrop {
+  z-index: 1050;
+}
+
+.modal-title {
+  font-size: 1.125rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.su-note {
+  margin: 0;
+  color: #495057;
+}
+
+.su-hint {
+  display: block;
+  margin-top: 4px;
+  color: #495057;
+}
+
+.su-error {
+  margin-top: 4px;
+  color: #a71d2a;
+  font-weight: 600;
+}
+
+// The pickers fill the dialog width. The overlay stays inside the dialog (no appendTo="body"),
+// because the modal's z-index would otherwise cover a body-level overlay.
+:host ::ng-deep p-autocomplete,
+:host ::ng-deep .su-ac,
+:host ::ng-deep .su-ac .p-autocomplete-input {
+  display: flex;
+  width: 100%;
+}

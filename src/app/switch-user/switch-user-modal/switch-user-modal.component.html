@@ -1,0 +1,112 @@
+@if (open()) {
+  <div
+    class="modal fade show su-modal"
+    (mousedown)="onBackdropMouseDown($event)"
+    (click)="onBackdropClick($event)"
+  >
+    <div
+      #dialog
+      class="modal-dialog modal-dialog-centered"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="switch-user-title"
+      tabindex="-1"
+    >
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title" id="switch-user-title">Switch User</h2>
+          <button
+            type="button"
+            class="btn-close"
+            aria-label="Close"
+            appAutofocus
+            (click)="close()"
+          ></button>
+        </div>
+
+        <div class="modal-body">
+          @if (!apiEnabled) {
+            <p class="su-note">
+              User switching is not available yet. You will be able to view the app as another user
+              from here.
+            </p>
+          } @else {
+            <form id="su-form" class="su-form" novalidate (ngSubmit)="switchUser()">
+              <div class="mb-3">
+                <label for="su-role" class="form-label">Role</label>
+                <p-autocomplete
+                  inputId="su-role"
+                  name="su-role"
+                  styleClass="su-ac"
+                  optionLabel="name"
+                  placeholder="Select a role"
+                  [ngModel]="selectedRole()"
+                  (ngModelChange)="onRoleModelChange($event)"
+                  [suggestions]="roleSuggestions()"
+                  (completeMethod)="filterRoles($event)"
+                  [dropdown]="true"
+                  [forceSelection]="true"
+                  [disabled]="loadingRoles() || busy()"
+                />
+                @if (loadingRoles()) {
+                  <small class="su-hint" role="status">Loading roles</small>
+                }
+                @if (noRoles()) {
+                  <small class="su-hint" role="status">No roles are available to switch to.</small>
+                }
+                @if (rolesError()) {
+                  <div class="su-error" role="alert">
+                    {{ rolesError() }}
+                    <button type="button" class="btn btn-link btn-sm p-0 align-baseline" (click)="loadRoles()">Retry</button>
+                  </div>
+                }
+              </div>
+
+              <div class="mb-3">
+                <label for="su-user" class="form-label">User</label>
+                <p-autocomplete
+                  inputId="su-user"
+                  name="su-user"
+                  styleClass="su-ac"
+                  optionLabel="label"
+                  [placeholder]="selectedRole() ? 'Select a user' : 'Select a role first'"
+                  [ngModel]="selectedUser()"
+                  (ngModelChange)="onUserModelChange($event)"
+                  [suggestions]="userSuggestions()"
+                  (completeMethod)="filterUsers($event)"
+                  [dropdown]="true"
+                  [forceSelection]="true"
+                  [disabled]="!selectedRole() || loadingUsers() || busy() || users().length === 0"
+                />
+                @if (loadingUsers()) {
+                  <small class="su-hint" role="status">Loading users</small>
+                }
+                @if (noUsers()) {
+                  <small class="su-hint" role="status">No users found for this role.</small>
+                }
+                @if (usersError()) {
+                  <div class="su-error" role="alert">{{ usersError() }}</div>
+                }
+              </div>
+
+              @if (switchError()) {
+                <div class="su-error" role="alert">{{ switchError() }}</div>
+              }
+            </form>
+          }
+          <div class="visually-hidden" aria-live="polite" aria-atomic="true">{{ announcement() }}</div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" (click)="close()">Close</button>
+          @if (apiEnabled) {
+            <button type="submit" form="su-form" class="btn btn-primary" [disabled]="!canSwitch()">
+              {{ busy() ? 'Switching' : 'Switch User' }}
+            </button>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="modal-backdrop fade show"></div>
+}

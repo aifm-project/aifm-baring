@@ -16,6 +16,24 @@
           <img [src]="isActiveRoute('/insights') ? './../../../assets/icons1/Insight-Fill.png' : './../../../assets/icons1/Article.png'" alt="Insights"  [width]="isActiveRoute('/insights') ? 22 : 17" [height]="isActiveRoute('/insights') ? 22 : 17" class="nav-icon" />
           <span>Insights</span>
         </a>
+        @if (canSwitchUser) {
+          <button
+            #switchUserTrigger
+            type="button"
+            class="nav-link-top nav-link-button"
+            aria-label="Switch user"
+            aria-haspopup="dialog"
+            [attr.aria-expanded]="switchUserOpen"
+            (click)="openSwitchUser()"
+          >
+            <svg class="nav-icon-svg" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M16 3l4 4-4 4" />
+              <path d="M20 7H9a4 4 0 0 0-4 4" />
+              <path d="M8 21l-4-4 4-4" />
+              <path d="M4 17h11a4 4 0 0 0 4-4" />
+            </svg>
+          </button>
+        }
         <!-- <a href="#" class="nav-link-top nav-link-ai" [class.active]="isActiveRoute('/ai') || isActiveRoute('/ask-baring')">
           <img [src]="isActiveRoute('/ai') || isActiveRoute('/ask-baring') ? './../../../assets/icons1/AI-Fill.png' : './../../../assets/icons1/AI.png'" alt="Ask Baring" width="22" height="22" class="nav-icon" />
           <span>Ask Baring</span>
@@ -43,3 +61,10 @@
     </div>
   </div>
 </header>
+<!--
+  Outside <header> and <nav>: .navbar-wrapper is a z-index:1001 stacking context and
+  .navbar-links is transformed, so a position:fixed modal inside either would be trapped.
+-->
+@if (canSwitchUser) {
+  <app-switch-user-modal [open]="switchUserOpen" (closed)="closeSwitchUser()" />
+}

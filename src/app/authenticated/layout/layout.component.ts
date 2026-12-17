@@ -7,6 +7,7 @@ import { FundSelectorComponent } from '../../shared/components/fund-selector/fun
 import { NewsletterComponent } from '../../shared/components/newsletter/newsletter.component';
 import { FooterComponent } from '../../shared/components/footer/footer.component';
 import { PdfViewerComponent } from '../../shared/components/pdf-viewer/pdf-viewer.component';
+import { SwitchedUserBannerComponent } from '../../switch-user/switched-user-banner/switched-user-banner.component';
 import { filter } from 'rxjs/operators';
 
 @Component({
@@ -15,6 +16,7 @@ import { filter } from 'rxjs/operators';
   imports: [
     CommonModule,
     ToastModule,
+    SwitchedUserBannerComponent,
     NavbarComponent,
     FundSelectorComponent,
     RouterOutlet,
@@ -23,6 +25,7 @@ import { filter } from 'rxjs/operators';
   ],
   template: `
     <p-toast></p-toast>
+    <app-switched-user-banner></app-switched-user-banner>
     <app-navbar></app-navbar>
     <app-fund-selector *ngIf="!isNewsAndInsightsPage() && !isNotificationPage() && !isProfilePage()"></app-fund-selector>
     <router-outlet></router-outlet>
