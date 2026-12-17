@@ -10,6 +10,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { MessageService } from 'primeng/api';
 import { metaReducers } from './store/metaReducers';
 import { httpConfigInterceptor } from './core/interceptors/http-config.interceptor';
+import { switchUserDevMockInterceptor } from './switch-user/switch-user-dev-mock';
 import { dateReducer } from './store/date/date.reducer';
 import { ToastModule } from 'primeng/toast';
 import { provideAnimations } from '@angular/platform-browser/animations';
@@ -24,7 +25,9 @@ export const appConfig: ApplicationConfig = {
     importProvidersFrom(LayoutModule),
     MessageService,
     provideHttpClient(
-      withInterceptors([httpConfigInterceptor])
+      // The dev mock is first so that, when its switch is on, it answers the Switch User calls
+      // before anything reaches the network. It does nothing in a production build.
+      withInterceptors([switchUserDevMockInterceptor, httpConfigInterceptor])
     ),
     providePrimeNG({
       theme: {

@@ -135,18 +135,17 @@ export class UserSwitchSessionService {
 
   /**
    * The guid travels only in the request body, never in the URL (URLs end up in history, proxy and
-   * access logs). `enable-encryption` matches every other body Baring sends to the auth endpoints;
-   * whether this endpoint accepts that encryption mode is UNVERIFIED (see docs/switch-user-api-gate.md).
+   * access logs). No `enable-encryption` header: on demov2 this endpoint answered 200 to a plain body,
+   * and Baring has no session-key encryption (its encryption paths are login-only), so asking for
+   * encryption would send an authenticated call down the wrong path. Verified on demov2 only; Baring's
+   * own host is still UNVERIFIED (see docs/switch-user-api-gate.md).
    */
   private requestToken(userGuid: string): Observable<string> {
     return this.http
       .post<{ errorMessage?: string; token?: string }>(
         environment.aifEndPoint + 'accounts/user/token',
         { user_guid: userGuid },
-        {
-          headers: new HttpHeaders({ 'enable-encryption': 'true' }),
-          context: new HttpContext().set(SKIP_LOGOUT_ON_401, true),
-        }
+        { context: new HttpContext().set(SKIP_LOGOUT_ON_401, true) }
       )
       .pipe(
         map((res) => {

@@ -20,8 +20,9 @@ import { Subject, Subscription, of } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
 import { AutofocusDirective } from '../autofocus.directive';
 import { switchErrorMessage } from '../switch-error';
+import { switchUserMockMode } from '../switch-user-dev-mock';
 import { SWITCH_USER_API_ENABLED } from '../switch-user.config';
-import { SwitcherRole, SwitcherUser, UserSwitchingService } from '../user-switching.service';
+import { SwitcherRole, SwitcherUser, UserSwitchingService, roleDisplayName } from '../user-switching.service';
 import { UserSwitchSessionService } from '../user-switch-session.service';
 
 const FOCUSABLE =
@@ -66,8 +67,26 @@ export class SwitchUserModalComponent {
   /** Read out by screen readers through a polite live region. */
   readonly announcement = signal('');
 
+  /** True while the dev mock answers the calls, so the pop-up can say it is showing sample data. */
+  protected readonly preview = this.apiEnabled && switchUserMockMode() !== null;
+
+  /** Role name without its "Role" suffix: "Investor Role" -> "Investor", "KYC_OPS_ROLE" -> "KYC OPS". */
+  readonly userNoun = computed(() => {
+    const name = this.selectedRole()?.name ?? '';
+    return name.replace(/[_\s]*role$/i, '').replace(/_/g, ' ').trim() || 'User';
+  });
+  readonly userLabel = computed(() => (this.selectedRole() ? `Select ${this.userNoun()}` : 'Select User'));
+  readonly userPlaceholder = computed(() => {
+    const noun = this.userNoun();
+    if (!this.selectedRole()) return 'Select a role first';
+    if (this.loadingUsers()) return `Loading ${noun}s`;
+    if (this.noUsers()) return `No ${noun}s available`;
+    return `Search or select ${noun}`;
+  });
+
   readonly canSwitch = computed(
-    () => !!this.selectedRole() && !!this.selectedUser() && !this.loadingUsers() && !this.busy()
+    () =>
+      this.apiEnabled && !!this.selectedRole() && !!this.selectedUser() && !this.loadingUsers() && !this.busy()
   );
   readonly noRoles = computed(
     () => this.apiEnabled && !this.loadingRoles() && !this.rolesError() && this.roles().length === 0
@@ -127,7 +146,7 @@ export class SwitchUserModalComponent {
     this.announcement.set('Loading roles');
     this.rolesSub = this.lookups.getRoles().subscribe({
       next: (roles) => {
-        this.roles.set(roles);
+        this.roles.set(roles.map((r) => ({ ...r, label: r.label ?? roleDisplayName(r.name) })));
         this.loadingRoles.set(false);
         this.announcement.set(roles.length ? '' : 'No roles are available.');
       },
@@ -141,7 +160,7 @@ export class SwitchUserModalComponent {
 
   filterRoles(event: AutoCompleteCompleteEvent): void {
     const q = (event.query ?? '').trim().toLowerCase();
-    this.roleSuggestions.set(this.roles().filter((r) => r.name.toLowerCase().includes(q)));
+    this.roleSuggestions.set(this.roles().filter((r) => (r.label ?? r.name).toLowerCase().includes(q)));
   }
 
   filterUsers(event: AutoCompleteCompleteEvent): void {

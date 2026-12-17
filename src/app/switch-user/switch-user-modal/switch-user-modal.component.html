@@ -26,30 +26,34 @@
 
         <div class="modal-body">
           @if (!apiEnabled) {
-            <p class="su-note">
-              User switching is not available yet. You will be able to view the app as another user
-              from here.
+            <p class="su-note" role="status">
+              Pending API approval. You will be able to view the app as another user from here.
             </p>
-          } @else {
-            <form id="su-form" class="su-form" novalidate (ngSubmit)="switchUser()">
+          } @else if (preview) {
+            <p class="su-note su-note--preview" role="status">
+              <strong>Preview:</strong> sample users only. No other account is signed in.
+            </p>
+          }
+          <form id="su-form" class="su-form" novalidate (ngSubmit)="switchUser()">
               <div class="mb-3">
-                <label for="su-role" class="form-label">Role</label>
+                <label for="su-role" class="form-label">Select Role</label>
                 <p-autocomplete
                   inputId="su-role"
                   name="su-role"
                   styleClass="su-ac"
-                  optionLabel="name"
+                  optionLabel="label"
                   placeholder="Select a role"
+                  scrollHeight="160px"
                   [ngModel]="selectedRole()"
                   (ngModelChange)="onRoleModelChange($event)"
                   [suggestions]="roleSuggestions()"
                   (completeMethod)="filterRoles($event)"
                   [dropdown]="true"
                   [forceSelection]="true"
-                  [disabled]="loadingRoles() || busy()"
+                  [disabled]="!apiEnabled || loadingRoles() || busy()"
                 />
                 @if (loadingRoles()) {
-                  <small class="su-hint" role="status">Loading roles</small>
+                  <small class="su-hint" role="status"><span class="su-spinner" aria-hidden="true"></span>Loading roles&hellip;</small>
                 }
                 @if (noRoles()) {
                   <small class="su-hint" role="status">No roles are available to switch to.</small>
@@ -63,23 +67,27 @@
               </div>
 
               <div class="mb-3">
-                <label for="su-user" class="form-label">User</label>
+                <label for="su-user" class="form-label">{{ userLabel() }}</label>
                 <p-autocomplete
                   inputId="su-user"
                   name="su-user"
                   styleClass="su-ac"
                   optionLabel="label"
-                  [placeholder]="selectedRole() ? 'Select a user' : 'Select a role first'"
+                  [placeholder]="userPlaceholder()"
+                  scrollHeight="160px"
                   [ngModel]="selectedUser()"
                   (ngModelChange)="onUserModelChange($event)"
                   [suggestions]="userSuggestions()"
                   (completeMethod)="filterUsers($event)"
                   [dropdown]="true"
                   [forceSelection]="true"
-                  [disabled]="!selectedRole() || loadingUsers() || busy() || users().length === 0"
+                  [disabled]="!apiEnabled || !selectedRole() || loadingUsers() || busy() || users().length === 0"
                 />
+                @if (apiEnabled && !selectedRole() && !loadingRoles() && !rolesError() && !noRoles()) {
+                  <small class="su-hint">Choose a role first.</small>
+                }
                 @if (loadingUsers()) {
-                  <small class="su-hint" role="status">Loading users</small>
+                  <small class="su-hint" role="status"><span class="su-spinner" aria-hidden="true"></span>Loading users&hellip;</small>
                 }
                 @if (noUsers()) {
                   <small class="su-hint" role="status">No users found for this role.</small>
@@ -92,18 +100,18 @@
               @if (switchError()) {
                 <div class="su-error" role="alert">{{ switchError() }}</div>
               }
-            </form>
-          }
+          </form>
           <div class="visually-hidden" aria-live="polite" aria-atomic="true">{{ announcement() }}</div>
         </div>
 
         <div class="modal-footer">
-          <button type="button" class="btn btn-secondary" (click)="close()">Close</button>
-          @if (apiEnabled) {
-            <button type="submit" form="su-form" class="btn btn-primary" [disabled]="!canSwitch()">
-              {{ busy() ? 'Switching' : 'Switch User' }}
-            </button>
+          @if (apiEnabled && !canSwitch() && !busy()) {
+            <span class="su-footer-hint">Select a role and a user to continue.</span>
           }
+          <button type="button" class="btn btn-secondary" (click)="close()">Close</button>
+          <button type="submit" form="su-form" class="btn btn-primary" [disabled]="!canSwitch()">
+            {{ busy() ? 'Switching' : 'Switch User' }}
+          </button>
         </div>
       </div>
     </div>

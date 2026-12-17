@@ -61,6 +61,13 @@ describe('NavbarComponent: switch-user entry point', () => {
     expect(trigger()!.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true');
   });
 
+  it('shows a visible "Switch User" label next to the icon, like the other nav links', async () => {
+    await create({ user_sub_role: SWITCH_USER_ROLE });
+    const label = trigger()!.querySelector('span');
+    expect(label).not.toBeNull();
+    expect(label!.textContent!.trim()).toBe('Switch User');
+  });
+
   it('places the icon in the main nav, directly after the Insights link', async () => {
     await create({ user_sub_role: SWITCH_USER_ROLE });
     const nav = el().querySelector('nav.navbar-links') as HTMLElement;
@@ -70,6 +77,16 @@ describe('NavbarComponent: switch-user entry point', () => {
     expect(insights).toBeDefined();
     expect(insights!.nextElementSibling).toBe(trigger());
     expect(el().querySelector('.navbar-actions button[aria-label="Switch user"]')).toBeNull();
+  });
+
+  it('leaves no trace in browser storage for other roles (no switch keys are created)', async () => {
+    const keys = (): string => JSON.stringify([Object.keys(localStorage).sort(), Object.keys(sessionStorage).sort()]);
+    const before = keys();
+    await create({ user_sub_role: 'Investor Role' });
+    expect(keys()).toBe(before);
+    expect(
+      [...Object.keys(localStorage), ...Object.keys(sessionStorage)].some((k) => /^switch/i.test(k))
+    ).toBeFalse();
   });
 
   it('hides the icon for other roles', async () => {

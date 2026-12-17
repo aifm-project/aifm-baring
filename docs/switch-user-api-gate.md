@@ -30,7 +30,7 @@ Consumer: `aifm-baring` navbar Switch User pop-up. Owner: **unknown, must be nam
 | 2 | Governance | PENDING | Yes | Consumer and purpose are identified | No OpenAPI contract, no named owner, not in an API inventory |
 | 3 | Security | **PENDING, highest risk** | Yes | Client sends the guid in the body only; failure leaves the session untouched; nesting blocked; snapshot is per-tab | Backend must confirm: caller role check, target privilege check (no escalation), token TTL or revocation, `act`/impersonator claim, audit log, rate limit |
 | 4 | Multi-tenant | **PENDING** | Yes | None | Must prove an `AIFM Service Role` user cannot list or mint tokens for users of another tenant or account (BOLA/IDOR on `user_guid`). A failure here is CRITICAL and not overridable |
-| 5 | QA | PARTIAL | Yes | 108 mocked-HTTP specs (services, interceptor, banner, modal, navbar) | No tests against a real backend: 401, 403, 404, 409, 422, 429, 500, cross-tenant |
+| 5 | QA | PARTIAL | Yes | mocked-HTTP specs (services incl. in-service role refusal, interceptor, banner, modal, navbar, rollout modes, dev mock); full suite 298 pass, 21 fail (same 21 as before this feature, unrelated) | No tests against a real backend: 401, 403, 404, 409, 422, 429, 500, cross-tenant |
 | 6 | Contract validation | PENDING | Yes | Response shapes are copied from the sibling app's code | Never compared with the real Baring responses; no OpenAPI to validate against |
 | 7 | DevOps | PENDING | Yes | Flag defaults to off; `environment.ts` is not touched | No per-environment enablement, no CI job for this; secrets: none added |
 | 8 | Performance | NOT ASSESSED | Risk-based | Lookups are fetched on open only; user list is filtered client-side | Size of the user list per role unknown; may need server paging and search |
@@ -59,6 +59,31 @@ Consumer: `aifm-baring` navbar Switch User pop-up. Owner: **unknown, must be nam
 6. Is there, or will there be, a server-side reset endpoint? A server-held original identity would be safer than the per-tab snapshot used here.
 7. Which request-encryption mode does `accounts/user/token` expect?
 
+## 4b. Local dev mock (UX only, not gate evidence)
+
+`src/app/switch-user/switch-user-dev-mock.ts` answers the four calls locally so the whole flow can be
+seen without a real endpoint or user. It is inert unless `isDevMode()` is true and the browser has
+`localStorage.switchUserMock` set (`on`, `slow`, `empty`, `error`, `forbidden`). `SWITCH_USER_API_ENABLED`
+reads the same switch, so the feature is on only while the mock answers; a real request cannot go out in
+that mode. The mock token is the signed-in user's own token and the mock profile keeps that user's real
+guid. It proves UI behaviour only and counts for none of the 12 specialist checks. Before the real API is
+enabled, remove it from `app.config.ts`.
+
+## 4c. Observed contract on demov2 (2026-12-17, evidence for the gate, NOT proof for Baring)
+
+Logged in to https://demov2.aifmetrics.com as the AIFM Service Role (test user, OTP given by the owner) and watched the sibling app's card. Read-only lookups, plus ONE token call to a demo account (Operations Role, "ABC Fund Accountant"), then "Return to my account". Nothing was written beyond the session swap.
+
+| Call | Result |
+|---|---|
+| `GET /api/accounts/user/roles/{role}/users` | 200. With `enable-encryption: true` the body is encrypted with the SESSION key (`iv:cipher`); without the header it is plain JSON `{ errorMessage, users: [{ user_id, user_guid, display_name, email, user_sub_role }] }` |
+| `POST /api/accounts/user/token` `{ user_guid }` | 200 with a PLAIN body and no encryption header: `{ errorMessage: "", token }` |
+| `GET /api/v1/users/{guid}/userData` with the new token in `x-access-token` | 200; plain JSON without the header, fields at the top level (not wrapped in `user`): `user_guid`, `user_role` (e.g. `AMC`), `user_sub_role` (e.g. `Operations Role`), `account`, ... |
+| Return to my account | banner removed, card back, original role restored |
+
+Consequences for Baring: send NO `enable-encryption` header on any of the four calls (Baring has no session-key encryption; its encryption paths are login-only). Roles offered on demov2: 13, from AIFM Service Role to SRM Role.
+
+Still unproven, and demov2 cannot prove it: that Baring's host (bpepindia.aifmetrics.com) has the same endpoints and authorization, cross-tenant isolation, token lifetime and revocation, whether the original token stays valid after a switch, audit logging, rate limits. The demov2 list showed 9 users for the AIFM Service Role and the call was allowed for this role; whether a non-admin or a user of another tenant is refused (403) was NOT tested.
+
 ## 5. How to enable after approval
 
 1. All blocking rows above read PASS, with written backend answers to section 4.
@@ -73,3 +98,12 @@ Set the factory back to `() => false`. The icon stays, the pop-up shows a "not a
 request is sent. To remove the feature entirely, delete `src/app/switch-user/`, the navbar button and
 modal host, and the banner tag in `authenticated/layout/layout.component.ts`; the one interceptor line
 that reads `SKIP_LOGOUT_ON_401` is harmless to keep.
+
+
+## 4d. Rollout modes (2026-12-17)
+
+`src/app/switch-user/switch-user.rollout.ts` decides how the API is reached: production follows the
+committed constant `SWITCH_USER_ENABLED_IN_PRODUCTION` (false); a stored browser value can never turn it on.
+`ng serve` defaults to the mock; `localStorage switchUserMock=real` sends calls to the real backend.
+Lookups also refuse any caller whose `user_sub_role` is not exactly `AIFM Service Role`, sending no request.
+A runtime kill switch needs a backend field and is not built. See `docs/switch-user-checklist.md`.

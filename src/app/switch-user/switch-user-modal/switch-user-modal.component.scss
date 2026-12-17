@@ -1,43 +1,293 @@
-// Bootstrap's own modal rules are used; these lines only make the CSS-only modal usable
-// (no bootstrap.js is loaded, so display and stacking are set here).
+// Switch User pop-up, themed from the app's own tokens (src/styles.scss :root):
+//   --primary-dark (navy ink), --font-primary (Victor Serif headings), --font-secondary
+//   (Instrument Sans UI), --font-system (DM Sans body), --radius-md, --border-color, --light-bg.
+// Same family as the existing seminar dialog: white card, no border, soft shadow, black primary button.
+//
+// Bootstrap's own modal rules supply the layout; no bootstrap.js is loaded, so display and
+// stacking are set here.
+$su-ink: var(--primary-dark, #122334);
+$su-field-border: #8a97a3; // ~3:1 on white (WCAG 1.4.11); --border-color is for dividers only
+$su-error: #a71d2a; // ~7:1 on white
+$su-focus: 2px solid #122334;
+
 .su-modal {
   display: block;
   overflow-y: auto;
   z-index: 1055;
+
+  // Bootstrap 5 modal tokens, mapped to the app theme.
+  --bs-modal-bg: #fff;
+  --bs-modal-border-width: 0;
+  --bs-modal-border-radius: 8px;
+  --bs-modal-inner-border-radius: 8px;
+  --bs-modal-width: 480px;
+  --bs-modal-header-padding: 20px 24px;
+  --bs-modal-padding: 24px;
+  --bs-modal-footer-gap: 12px;
+  --bs-modal-box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+  --bs-modal-header-border-color: var(--border-color, #dce3e8);
+  --bs-modal-footer-border-color: var(--border-color, #dce3e8);
 }
 
 .modal-backdrop {
   z-index: 1050;
+  --bs-backdrop-bg: #122334;
+  --bs-backdrop-opacity: 0.6;
 }
 
 .modal-title {
-  font-size: 1.125rem;
-  font-weight: 600;
   margin: 0;
+  color: $su-ink;
+  font-family: var(--font-primary, 'Victor Serif Trial', -apple-system, sans-serif);
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 28px;
+}
+
+.modal-body {
+  color: $su-ink;
+  font-family: var(--font-system, 'DM Sans', -apple-system, sans-serif);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.modal-footer {
+  justify-content: flex-end;
+}
+
+// Room for the open suggestion list (160px) so it never covers the footer buttons.
+.modal-body {
+  min-height: 360px;
+}
+
+.su-footer-hint {
+  margin-right: auto;
+  color: #4a5865; // ~7:1 on white
+  font-size: 13px;
+}
+
+.su-spinner {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 8px;
+  vertical-align: -1px;
+  border: 2px solid #8a97a3;
+  border-top-color: $su-ink;
+  border-radius: 50%;
+  animation: su-spin 0.8s linear infinite;
+}
+
+@keyframes su-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+// Close button: 32px target, navy glyph, no default blue ring.
+.btn-close {
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  margin: -4px -8px -4px auto;
+  border-radius: var(--radius-md, 3px);
+  opacity: 1;
+  background-size: 14px;
+
+  &:hover {
+    background-color: var(--light-bg, #f3f5f7);
+  }
+
+  &:focus,
+  &:focus-visible {
+    box-shadow: none;
+    outline: $su-focus;
+    outline-offset: 2px;
+  }
+}
+
+.su-form .form-label {
+  margin-bottom: 6px;
+  color: $su-ink;
+  font-family: var(--font-secondary, 'Instrument Sans', -apple-system, sans-serif);
+  font-size: 14px;
+  font-weight: 500;
 }
 
 .su-note {
-  margin: 0;
-  color: #495057;
+  margin: 0 0 16px;
+  color: $su-ink;
+}
+
+// Sample-data notice: quiet, but unmistakable that nothing real is happening.
+.su-note--preview {
+  padding: 8px 12px;
+  background: var(--accent-light, #eaf1f7);
+  border-left: 3px solid $su-ink;
+  border-radius: 0 var(--radius-md, 3px) var(--radius-md, 3px) 0;
 }
 
 .su-hint {
   display: block;
-  margin-top: 4px;
-  color: #495057;
+  margin-top: 6px;
+  color: #4a5865; // ~7:1 on white
+  font-size: 13px;
 }
 
 .su-error {
-  margin-top: 4px;
-  color: #a71d2a;
+  margin-top: 6px;
+  color: $su-error;
   font-weight: 600;
+
+  .btn-link {
+    color: $su-error;
+    font-weight: 600;
+    text-decoration: underline;
+  }
+}
+
+// Buttons: black primary (as the seminar dialog), outlined Cancel/Close.
+.modal-footer .btn {
+  min-width: 100px;
+  padding: 10px 24px;
+  border-radius: var(--radius-md, 3px);
+  font-family: var(--font-secondary, 'Instrument Sans', -apple-system, sans-serif);
+  font-size: 14px;
+  font-weight: 500;
+
+  &:focus-visible {
+    box-shadow: none;
+    outline: $su-focus;
+    outline-offset: 2px;
+  }
+}
+
+.modal-footer .btn-primary {
+  background-color: #000;
+  border-color: #000;
+  color: #fff;
+
+  &:hover:not(:disabled) {
+    background-color: #333;
+    border-color: #333;
+  }
+
+  &:disabled {
+    background-color: #000;
+    border-color: #000;
+    opacity: 0.4;
+  }
+}
+
+.modal-footer .btn-secondary {
+  background-color: transparent;
+  border-color: $su-field-border;
+  color: $su-ink;
+
+  &:hover {
+    background-color: var(--light-bg, #f3f5f7);
+    border-color: $su-ink;
+    color: $su-ink;
+  }
 }
 
 // The pickers fill the dialog width. The overlay stays inside the dialog (no appendTo="body"),
 // because the modal's z-index would otherwise cover a body-level overlay.
+// PrimeNG 20 (Aura) is themed through its own CSS variables first; the few ::ng-deep rules below
+// cover parts the variables do not reach.
 :host ::ng-deep p-autocomplete,
-:host ::ng-deep .su-ac,
-:host ::ng-deep .su-ac .p-autocomplete-input {
+:host ::ng-deep .su-ac {
   display: flex;
   width: 100%;
+
+  --p-inputtext-border-color: #{$su-field-border};
+  --p-inputtext-hover-border-color: #122334;
+  --p-inputtext-focus-border-color: #122334;
+  --p-inputtext-border-radius: 3px;
+  --p-inputtext-padding-y: 10px;
+  --p-inputtext-color: #122334;
+  --p-inputtext-placeholder-color: #5b6874;
+  --p-inputtext-disabled-background: #f3f5f7;
+  --p-inputtext-disabled-color: #5b6874;
+}
+
+:host ::ng-deep .su-ac .p-autocomplete-input {
+  flex: 1 1 auto;
+  min-height: 42px;
+  font-family: var(--font-system, 'DM Sans', -apple-system, sans-serif);
+  font-size: 14px;
+
+  &:focus-visible {
+    outline: $su-focus;
+    outline-offset: 2px;
+  }
+}
+
+:host ::ng-deep .su-ac .p-autocomplete-dropdown {
+  width: 42px;
+  border-radius: 0 3px 3px 0;
+  border-color: $su-field-border;
+  background: #fff;
+  color: $su-ink;
+
+  &:hover:not(:disabled) {
+    background: var(--light-bg, #f3f5f7);
+  }
+
+  &:focus-visible {
+    outline: $su-focus;
+    outline-offset: 2px;
+  }
+}
+
+:host ::ng-deep .p-autocomplete-overlay {
+  border: 1px solid $su-field-border;
+  border-radius: 3px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+  font-family: var(--font-system, 'DM Sans', -apple-system, sans-serif);
+  font-size: 14px;
+}
+
+:host ::ng-deep .p-autocomplete-option {
+  color: $su-ink;
+
+  &.p-focus,
+  &:hover {
+    background: var(--accent-light, #eaf1f7);
+  }
+
+  &.p-autocomplete-option-selected {
+    background: $su-ink;
+    color: #fff;
+  }
+}
+
+// Phones: near full width with a small gutter.
+@media (max-width: 480px) {
+  .su-modal {
+    --bs-modal-margin: 12px;
+    --bs-modal-header-padding: 16px;
+    --bs-modal-padding: 16px;
+  }
+
+  .modal-footer .btn {
+    flex: 1 1 0;
+  }
+
+  .su-footer-hint {
+    flex: 0 0 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .su-modal,
+  .su-modal .modal-dialog,
+  .modal-backdrop {
+    transition: none;
+  }
+
+  .su-spinner {
+    animation: none;
+  }
 }

@@ -28,6 +28,31 @@ describe('SwitchedUserBannerComponent', () => {
     fixture.detectChanges();
   }
 
+  it('publishes its height for the navbar to stick below, and clears it on destroy', async () => {
+    create({ name: 'Rahul Sharma', email: 'rahul@x.com', role: 'Investor Role' });
+    await fixture.whenStable();
+    const root = document.documentElement;
+    expect(root.style.getPropertyValue('--su-banner-height')).toMatch(/^\d+px$/);
+    expect(document.body.style.paddingTop).toBe(root.style.getPropertyValue('--su-banner-height'));
+    fixture.destroy();
+    expect(root.style.getPropertyValue('--su-banner-height')).toBe('');
+    expect(document.body.style.paddingTop).toBe('');
+  });
+
+  it('is fixed to the top of the window, above the navbar', () => {
+    create({ name: 'Rahul Sharma', email: 'rahul@x.com', role: 'Investor Role' });
+    const style = getComputedStyle(el());
+    expect(style.position).toBe('fixed');
+    expect(style.top).toBe('0px');
+    expect(Number(style.zIndex)).toBeGreaterThan(1001);
+  });
+
+  it('publishes nothing when not viewing as anyone', async () => {
+    create(null);
+    await fixture.whenStable();
+    expect(document.documentElement.style.getPropertyValue('--su-banner-height')).toBe('');
+  });
+
   it('renders nothing when this tab is not viewing as anyone', () => {
     create(null);
     expect(el().querySelector('section')).toBeNull();

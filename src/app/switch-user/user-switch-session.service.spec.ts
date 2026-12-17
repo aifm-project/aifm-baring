@@ -170,13 +170,15 @@ describe('UserSwitchSessionService', () => {
       localStorage.setItem('fundInvestorToken', 'legacy');
     });
 
-    it('requests the token with the guid in the encrypted body, never in the URL', () => {
+    it('requests the token with the guid in a plain body (no encryption header), never in the URL', () => {
       service.switchTo(target).subscribe();
       const req = httpMock.expectOne(tokenUrl);
       expect(req.request.method).toBe('POST');
       expect(req.request.body).toEqual({ user_guid: 'g2' });
       expect(req.request.url).not.toContain('g2');
-      expect(req.request.headers.get('enable-encryption')).toBe('true');
+      // Observed on demov2: the server accepts a plain body, and Baring has no session-key encryption,
+      // so asking for encryption would send this authenticated call down the login-only ECDH path.
+      expect(req.request.headers.has('enable-encryption')).toBeFalse();
       expect(req.request.context.get(SKIP_LOGOUT_ON_401)).toBeTrue();
       req.flush({ token: 'new-token' });
       httpMock.expectOne(environment.serverEndPoint + 'users/g2/userData').flush(profile);

@@ -3,7 +3,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Store } from '@ngrx/store';
-import { Observable, Subject, of, throwError } from 'rxjs';
+import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { SWITCH_USER_API_ENABLED } from '../switch-user.config';
 import { SwitcherRole, SwitcherUser, UserSwitchingService } from '../user-switching.service';
@@ -51,7 +51,8 @@ describe('SwitchUserModalComponent', () => {
         provideHttpClientTesting(),
         { provide: Store, useValue: { dispatch: () => undefined } },
         { provide: AuthService, useValue: { userDetails: null, logout: () => undefined } },
-        ...(opts.enabled === undefined ? [] : [{ provide: SWITCH_USER_API_ENABLED, useValue: opts.enabled }]),
+        // Always pinned: the real default now depends on the dev mock switch (see switch-user.config.ts).
+        { provide: SWITCH_USER_API_ENABLED, useValue: opts.enabled ?? false },
         { provide: UserSwitchingService, useValue: lookups },
         { provide: UserSwitchSessionService, useValue: session },
       ],
@@ -192,12 +193,114 @@ describe('SwitchUserModalComponent', () => {
   });
 
   describe('while the API is not approved (default)', () => {
-    it('explains that switching is not available and shows no form controls or lookups', () => {
-      const { lookups } = create();
+    it('still shows the whole form, disabled, with a pending-approval notice and no lookups', () => {
+      const { lookups } = create({ enabled: false });
       setOpen(true);
-      expect(el().querySelector('.modal-body')?.textContent).toContain('not available');
-      expect(el().querySelector('select, input, p-autocomplete, form')).toBeNull();
+      expect(el().querySelectorAll('p-autocomplete').length).toBe(2);
+      expect(el().querySelector('.modal-body')?.textContent).toContain('Pending API approval');
+      expect(el().querySelector('.modal-body')?.textContent).not.toContain('not available yet');
+      const inputs = Array.from(el().querySelectorAll<HTMLInputElement>('p-autocomplete input'));
+      expect(inputs.length).toBe(2);
+      expect(inputs.every((i) => i.disabled)).toBeTrue();
+      expect((el().querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBeTrue();
       expect(lookups.getRoles).not.toHaveBeenCalled();
+    });
+
+    it('never sends a switch request even if the form is submitted', () => {
+      const { session } = create({ enabled: false });
+      setOpen(true);
+      fixture.componentInstance.switchUser();
+      expect(session.switchTo).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('guidance and readability', () => {
+    const text = (): string => el().textContent ?? '';
+
+    it('tells the user to choose a role first, and says why Switch User is off', () => {
+      create({ enabled: true });
+      setOpen(true);
+      fixture.detectChanges();
+      expect(text()).toContain('Choose a role first.');
+      expect(text()).toContain('Select a role and a user to continue.');
+    });
+
+    it('drops the "choose a role" hint once a role is chosen', () => {
+      create({ enabled: true });
+      setOpen(true);
+      fixture.componentInstance.onRoleModelChange({ id: 'Investor Role', name: 'Investor Role' });
+      fixture.detectChanges();
+      expect(text()).not.toContain('Choose a role first.');
+      expect(text()).toContain('Select a role and a user to continue.');
+    });
+
+    it('shows no guidance while the API is not enabled (the pending notice is enough)', () => {
+      create({ enabled: false });
+      setOpen(true);
+      fixture.detectChanges();
+      expect(text()).not.toContain('Choose a role first.');
+      expect(text()).not.toContain('Select a role and a user to continue.');
+    });
+
+    it('hides the footer hint once a role and a user are chosen', () => {
+      create({ enabled: true });
+      setOpen(true);
+      fixture.componentInstance.onRoleModelChange({ id: 'Investor Role', name: 'Investor Role' });
+      fixture.componentInstance.onUserModelChange(users[0]);
+      fixture.detectChanges();
+      expect(text()).not.toContain('Select a role and a user to continue.');
+    });
+
+    it('shows tidy role names but sends the original one to the users call', () => {
+      const { lookups } = create({
+        enabled: true,
+        getRoles: () => of([{ id: 'KYC_OPS_ROLE', name: 'KYC_OPS_ROLE' }]),
+      });
+      setOpen(true);
+      fixture.detectChanges();
+      expect(fixture.componentInstance.roles()[0].label).toBe('KYC OPS ROLE');
+      fixture.componentInstance.onRoleModelChange(fixture.componentInstance.roles()[0]);
+      expect(lookups.getUsersByRole).toHaveBeenCalledWith('KYC_OPS_ROLE');
+    });
+
+    it('marks the loading spinner as decorative', () => {
+      create({ enabled: true, getRoles: () => NEVER });
+      setOpen(true);
+      fixture.detectChanges();
+      const spinner = el().querySelector('.su-spinner');
+      expect(spinner?.getAttribute('aria-hidden')).toBe('true');
+      expect(text()).toContain('Loading roles');
+    });
+  });
+
+  describe('labels follow the reference card', () => {
+    const labelTexts = (): string[] =>
+      Array.from(el().querySelectorAll('label')).map((l) => l.textContent?.trim() ?? '');
+
+    it('says "Select Role" and "Select User" before a role is chosen', async () => {
+      create({ enabled: true });
+      setOpen(true);
+      fixture.detectChanges();
+      expect(labelTexts()).toEqual(['Select Role', 'Select User']);
+    });
+
+    it('names the user picker after the chosen role, without the "Role" suffix', async () => {
+      create({ enabled: true });
+      setOpen(true);
+      fixture.componentInstance.onRoleModelChange({ id: 'Investor Role', name: 'Investor Role' });
+      fixture.detectChanges();
+      expect(labelTexts()).toEqual(['Select Role', 'Select Investor']);
+      fixture.componentInstance.onRoleModelChange({ id: 'KYC_OPS_ROLE', name: 'KYC_OPS_ROLE' });
+      fixture.detectChanges();
+      expect(labelTexts()).toEqual(['Select Role', 'Select KYC OPS']);
+    });
+
+    it('falls back to "User" when the role name is only the word Role', () => {
+      create({ enabled: true });
+      setOpen(true);
+      fixture.componentInstance.onRoleModelChange({ id: 'Role', name: 'Role' });
+      fixture.detectChanges();
+      expect(labelTexts()[1]).toBe('Select User');
     });
   });
 
@@ -232,7 +335,7 @@ describe('SwitchUserModalComponent', () => {
       setOpen(true);
       await settle();
       const labels = Array.from(el().querySelectorAll('label')).map((l) => l.textContent?.trim());
-      expect(labels).toEqual(jasmine.arrayContaining(['Role', 'User']));
+      expect(labels).toEqual(jasmine.arrayContaining(['Select Role', 'Select User']));
       for (const l of Array.from(el().querySelectorAll('label'))) {
         expect(el().querySelector('#' + l.getAttribute('for'))).not.toBeNull();
       }

@@ -3,12 +3,22 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, throwError } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { environment } from '../../environments/environment';
+import { AuthService } from '../core/services/auth.service';
 import { SwitchError } from './switch-error';
+import { canUseSwitchUser } from './switch-user-access';
 import { SWITCH_USER_API_ENABLED } from './switch-user.config';
 
 export interface SwitcherRole {
+  /** The role string exactly as the backend sends it. This is what goes back in the users call. */
   id: string;
   name: string;
+  /** What the picker shows: same role, tidied for reading ("KYC_OPS_ROLE" -> "KYC OPS ROLE"). */
+  label?: string;
+}
+
+/** Display only. Never send this back to the API. */
+export function roleDisplayName(name: string): string {
+  return name.replace(/_+/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 export interface SwitcherUser {
@@ -41,10 +51,23 @@ interface UsersResponse {
 export class UserSwitchingService {
   private readonly http = inject(HttpClient);
   private readonly enabled = inject(SWITCH_USER_API_ENABLED);
+  private readonly auth = inject(AuthService);
+
+  /** Null when this call may go ahead, otherwise the reason. Checked in the service, not only the UI. */
+  private refusal(): SwitchError | null {
+    if (!this.enabled) {
+      return new SwitchError('disabled', 'User switching is not enabled.');
+    }
+    if (!canUseSwitchUser(this.auth.userDetails)) {
+      return new SwitchError('forbidden', 'This account may not switch users.');
+    }
+    return null;
+  }
 
   getRoles(): Observable<SwitcherRole[]> {
-    if (!this.enabled) {
-      return throwError(() => new SwitchError('disabled', 'User switching is not enabled.'));
+    const refusal = this.refusal();
+    if (refusal) {
+      return throwError(() => refusal);
     }
     return this.http.get<RolesResponse>(environment.aifEndPoint + 'accounts/user/roles').pipe(
       map((res) => {
@@ -53,14 +76,15 @@ export class UserSwitchingService {
         return (res?.userSubRoles ?? [])
           .map((r) => (r && r.user_sub_role ? r.user_sub_role.trim() : ''))
           .filter((name) => !!name && !seen.has(name) && !!seen.add(name))
-          .map((name) => ({ id: name, name }));
+          .map((name) => ({ id: name, name, label: roleDisplayName(name) }));
       })
     );
   }
 
   getUsersByRole(roleName: string): Observable<SwitcherUser[]> {
-    if (!this.enabled) {
-      return throwError(() => new SwitchError('disabled', 'User switching is not enabled.'));
+    const refusal = this.refusal();
+    if (refusal) {
+      return throwError(() => refusal);
     }
     if (!roleName) {
       return throwError(() => new Error('A role is required.'));

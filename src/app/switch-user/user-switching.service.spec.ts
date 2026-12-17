@@ -2,6 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { environment } from '../../environments/environment';
+import { AuthService } from '../core/services/auth.service';
+import { SWITCH_USER_ROLE } from './switch-user-access';
 import { SWITCH_USER_API_ENABLED } from './switch-user.config';
 import { SwitchError } from './switch-error';
 import { SwitcherRole, SwitcherUser, UserSwitchingService } from './user-switching.service';
@@ -10,13 +12,16 @@ describe('UserSwitchingService', () => {
   let service: UserSwitchingService;
   let httpMock: HttpTestingController;
   const rolesUrl = environment.aifEndPoint + 'accounts/user/roles';
+  let currentUser: { user_sub_role?: string } | null;
 
   function setup(enabled: boolean): void {
+    currentUser = { user_sub_role: SWITCH_USER_ROLE };
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: SWITCH_USER_API_ENABLED, useValue: enabled },
+        { provide: AuthService, useValue: { get userDetails() { return currentUser; } } },
       ],
     });
     service = TestBed.inject(UserSwitchingService);
@@ -49,14 +54,56 @@ describe('UserSwitchingService', () => {
     });
   });
 
+  describe('for anyone who is not the AIFM Service Role (defence in depth: the UI gate is not trusted)', () => {
+    beforeEach(() => setup(true));
+
+    const others: Array<[string, { user_sub_role?: string } | null]> = [
+      ['an Investor', { user_sub_role: 'Investor Role' }],
+      ['a different case', { user_sub_role: 'aifm service role' }],
+      ['trailing whitespace', { user_sub_role: 'AIFM Service Role ' }],
+      ['no sub-role', {}],
+      ['no profile loaded', null],
+    ];
+
+    for (const [label, user] of others) {
+      it('refuses to look up roles for ' + label + ' and sends no request', (done) => {
+        currentUser = user;
+        service.getRoles().subscribe({
+          error: (e) => {
+            expect(e instanceof SwitchError && e.code).toBe('forbidden');
+            httpMock.expectNone(() => true);
+            done();
+          },
+        });
+      });
+
+      it('refuses to look up users for ' + label + ' and sends no request', (done) => {
+        currentUser = user;
+        service.getUsersByRole('Investor Role').subscribe({
+          error: (e) => {
+            expect(e instanceof SwitchError && e.code).toBe('forbidden');
+            httpMock.expectNone(() => true);
+            done();
+          },
+        });
+      });
+    }
+  });
+
   describe('once enabled', () => {
     beforeEach(() => setup(true));
 
-    it('is off unless explicitly enabled', () => {
-      TestBed.resetTestingModule();
-      TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
-      expect(TestBed.inject(SWITCH_USER_API_ENABLED)).toBeFalse();
-      httpMock = TestBed.inject(HttpTestingController);
+    it('is off by default once the dev mock is switched off (production always is)', () => {
+      // The default follows the dev mock switch (switch-user.config.ts); see the dev mock spec.
+      localStorage.setItem('switchUserMock', 'off');
+      try {
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+        expect(TestBed.inject(SWITCH_USER_API_ENABLED)).toBeFalse();
+        httpMock = TestBed.inject(HttpTestingController);
+      } finally {
+        localStorage.removeItem('switchUserMock');
+      }
     });
 
     it('loads roles, trimming blanks and removing duplicates', () => {
@@ -72,9 +119,16 @@ describe('UserSwitchingService', () => {
         ],
       });
       expect(roles).toEqual([
-        { id: 'AIFM Service Role', name: 'AIFM Service Role' },
-        { id: 'Investor Role', name: 'Investor Role' },
+        { id: 'AIFM Service Role', name: 'AIFM Service Role', label: 'AIFM Service Role' },
+        { id: 'Investor Role', name: 'Investor Role', label: 'Investor Role' },
       ]);
+    });
+
+    it('keeps the backend role string as the id and tidies only the display label', () => {
+      let roles: SwitcherRole[] = [];
+      service.getRoles().subscribe((r) => (roles = r));
+      httpMock.expectOne(rolesUrl).flush({ userSubRoles: [{ user_sub_role: 'KYC_OPS_ROLE' }] });
+      expect(roles).toEqual([{ id: 'KYC_OPS_ROLE', name: 'KYC_OPS_ROLE', label: 'KYC OPS ROLE' }]);
     });
 
     it('returns an empty list when the server sends no roles', () => {
