@@ -6,7 +6,8 @@ import { isDevMode } from '@angular/core';
  *  - 'mock': the dev-only mock interceptor answers; nothing reaches the network.
  *  - 'off' : no request is ever sent; the pop-up shows "Pending API approval".
  *
- * PRODUCTION BUILDS (isDevMode() false) follow ONE committed constant, SWITCH_USER_ENABLED_IN_PRODUCTION.
+ * PRODUCTION BUILDS (isDevMode() false) follow the committed constant SWITCH_USER_ENABLED_IN_PRODUCTION, plus
+ * an exact-hostname allow-list (SWITCH_USER_ENABLED_HOSTS) for hosts approved one at a time.
  * A value stored in the browser can never turn the feature on in a production build.
  *
  * DEVELOPMENT BUILDS (`ng serve`) default to 'real': the calls go to the API base in your own
@@ -27,6 +28,22 @@ export type SwitchUserApiMode = 'real' | 'mock' | 'off';
  */
 export const SWITCH_USER_ENABLED_IN_PRODUCTION = false;
 
+/**
+ * Deployed hosts where the real API is on while the constant above is false. Exact hostname match only
+ * (no wildcards, no subdomains); everything else stays off. A hostname is not a security control: the
+ * role gate and the server decide who may switch. Add a host only after its checks in
+ * docs/switch-user-checklist.md (section C1) are closed, and remove it again to roll back.
+ */
+export const SWITCH_USER_ENABLED_HOSTS: readonly string[] = ['ext-bpepindia2.aifmetrics.com'];
+
+function currentHost(): string {
+  try {
+    return window.location.hostname.toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
 export const SWITCH_USER_MOCK_KEY = 'switchUserMock';
 
 const MOCK_VARIANTS: readonly string[] = ['on', 'slow', 'empty', 'error', 'forbidden'];
@@ -43,10 +60,12 @@ export function readStoredSwitchUserMode(): string | null {
 /** Pure for testing: pass devMode and the stored value explicitly. */
 export function switchUserApiMode(
   devMode: boolean = isDevMode(),
-  stored: string | null = readStoredSwitchUserMode()
+  stored: string | null = readStoredSwitchUserMode(),
+  host: string = currentHost(),
+  enabledHosts: readonly string[] = SWITCH_USER_ENABLED_HOSTS
 ): SwitchUserApiMode {
   if (!devMode) {
-    return SWITCH_USER_ENABLED_IN_PRODUCTION ? 'real' : 'off';
+    return SWITCH_USER_ENABLED_IN_PRODUCTION || enabledHosts.includes(host) ? 'real' : 'off';
   }
   if (stored === null || stored === 'real') {
     return 'real';

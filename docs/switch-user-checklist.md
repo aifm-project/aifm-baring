@@ -22,10 +22,19 @@ Legend: ✅ done and evidenced · ⬜ open · 🔒 needs a person (credentials, 
 |---|---|---|
 | `mock` | `ng serve` + `localStorage.setItem('switchUserMock','on')` + reload | the dev mock (13 sample roles); nothing reaches the network |
 | `real` | `ng serve`, **default** (or `switchUserMock='real'`) | the actual backend at your own `environment.ts` API base |
-| `off` | production (today), or `localStorage 'switchUserMock'='off'` in dev | nowhere; pop-up says "Pending API approval" |
+| `real` (allow-listed host) | deployed build whose hostname is in `SWITCH_USER_ENABLED_HOSTS` (`ext-bpepindia2.aifmetrics.com`) | the real backend; every other deployed host stays `off` |
+| `off` | production on any other host, or `localStorage 'switchUserMock'='off'` in dev | nowhere; pop-up says "Pending API approval" |
 
 A browser-stored value can never enable the feature in a production build (spec). Flipping the
 production constant is guarded by a tripwire spec that must be updated deliberately.
+
+## B2. Live evidence, ext-bpepindia2, AIFM Service Role login (2026-12-17, read-only)
+- Login page flow: email, role dropdown (Product Role / AIFM Service Role), OTP. Role string stored after login is exactly `AIFM Service Role`.
+- The deployed build had the Switch User link and the "Pending API approval" pop-up, so the only reason it did nothing was the production constant being false.
+- The app's API origin is `https://bpepindia.aifmetrics.com/api/` (not the page host).
+- `GET accounts/user/roles` returned 200, plain JSON, 12 roles. `GET accounts/user/roles/{role}/users` returned 200 with `user_id/user_guid/display_name/email/user_sub_role` (24, 1646 and 3 users for Product, Investor and AIFM Service roles).
+- About 55 seconds idle after login: no 401, no logout, token kept.
+- NOT tested: `POST accounts/user/token` (mints a token; needs the owner's OK and a test target), 403 for a non-service caller, cross-tenant refusal, token expiry/revocation, audit log.
 
 ## C. Before the real API is switched on for real users (all must be ✅)
 

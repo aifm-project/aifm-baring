@@ -1,4 +1,5 @@
 import {
+  SWITCH_USER_ENABLED_HOSTS,
   SWITCH_USER_ENABLED_IN_PRODUCTION,
   SWITCH_USER_MOCK_KEY,
   readStoredSwitchUserMode,
@@ -9,7 +10,9 @@ describe('switchUserApiMode', () => {
   describe('production build', () => {
     it('is OFF, and a stored dev value can never turn it on', () => {
       for (const stored of [null, 'real', 'on', 'slow', 'off', 'garbage']) {
-        expect(switchUserApiMode(false, stored)).toBe(SWITCH_USER_ENABLED_IN_PRODUCTION ? 'real' : 'off');
+        expect(switchUserApiMode(false, stored, 'other.example.test')).toBe(
+          SWITCH_USER_ENABLED_IN_PRODUCTION ? 'real' : 'off'
+        );
       }
     });
 
@@ -18,6 +21,36 @@ describe('switchUserApiMode', () => {
     // must be complete (docs/switch-user-api-gate.md, docs/switch-user-checklist.md).
     it('stays false until the API Governance Gate has passed on the Baring host', () => {
       expect(SWITCH_USER_ENABLED_IN_PRODUCTION).toBeFalse();
+    });
+  });
+
+  describe('production build on an allow-listed host', () => {
+    const hosts = ['ext-bpepindia2.aifmetrics.com'];
+
+    it('is on only for an exact hostname match', () => {
+      expect(switchUserApiMode(false, null, 'ext-bpepindia2.aifmetrics.com', hosts)).toBe('real');
+    });
+
+    it('is off for every other host: other tenants, subdomains, look-alikes, empty', () => {
+      for (const host of [
+        'bpepindia.aifmetrics.com',
+        'x.ext-bpepindia2.aifmetrics.com',
+        'ext-bpepindia2.aifmetrics.com.evil.test',
+        'EXT-BPEPINDIA2.AIFMETRICS.COM',
+        '',
+      ]) {
+        expect(switchUserApiMode(false, null, host, hosts)).toBe('off', host);
+      }
+    });
+
+    it('ignores a stored browser value even on an allow-listed host', () => {
+      expect(switchUserApiMode(false, 'off', 'ext-bpepindia2.aifmetrics.com', hosts)).toBe('real');
+      expect(switchUserApiMode(false, 'real', 'other.example.test', hosts)).toBe('off');
+    });
+
+    // Tripwire: this list is the rollout. Changing it is a reviewed act (checklist section C1).
+    it('lists exactly the approved hosts', () => {
+      expect(SWITCH_USER_ENABLED_HOSTS).toEqual(['ext-bpepindia2.aifmetrics.com']);
     });
   });
 
