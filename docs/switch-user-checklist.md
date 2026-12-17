@@ -1,8 +1,9 @@
 # Switch User (aifm-baring): release checklist
 
-Status as of 2026-12-17. **Production stays OFF** (`SWITCH_USER_ENABLED_IN_PRODUCTION = false` in
-`src/app/switch-user/switch-user.rollout.ts`) until every item in section C is closed and the API
-Governance Gate (`docs/switch-user-api-gate.md`) has passed on the Baring host.
+Status as of 2026-12-17. **Switch User is ON for every host and every build** (`SWITCH_USER_ENABLED = true` in
+`src/app/switch-user/switch-user.config.ts`), real API only, no mock. Only an exact `AIFM Service Role` login
+sees or can use it. The server-side checks in section C1 are still **unverified on Baring hosts**: close them
+before each tenant's production deploy.
 
 Legend: ✅ done and evidenced · ⬜ open · 🔒 needs a person (credentials, backend, approval)
 
@@ -16,17 +17,14 @@ Legend: ✅ done and evidenced · ⬜ open · 🔒 needs a person (credentials, 
 | A4 | Switch, banner "viewing as", Return to my account, other tabs reload | ✅ in mock · ⬜ on Baring | Specs for session, banner, tab sync; observed end to end on demov2 (sibling app) |
 | A5 | Failed switch never logs the admin out | ✅ | `SKIP_LOGOUT_ON_401` interceptor specs (3) |
 
-## B. Modes (how it connects to the API)
+## B. How it connects
 
-| Mode | When | Calls go to |
-|---|---|---|
-| `mock` | `ng serve` + `localStorage.setItem('switchUserMock','on')` + reload | the dev mock (13 sample roles); nothing reaches the network |
-| `real` | `ng serve`, **default** (or `switchUserMock='real'`) | the actual backend at your own `environment.ts` API base |
-| `real` (allow-listed host) | deployed build whose hostname is in `SWITCH_USER_ENABLED_HOSTS` (`ext-bpepindia2.aifmetrics.com`) | the real backend; every other deployed host stays `off` |
-| `off` | production on any other host, or `localStorage 'switchUserMock'='off'` in dev | nowhere; pop-up says "Pending API approval" |
-
-A browser-stored value can never enable the feature in a production build (spec). Flipping the
-production constant is guarded by a tripwire spec that must be updated deliberately.
+One committed constant, `SWITCH_USER_ENABLED` (true), turns the whole feature on for every host and build.
+Calls go to the same API origin as the rest of the app (`environment.aifEndPoint` / `serverEndPoint`).
+There is no mock, no host list and no browser-storage switch. To roll back: set it to `false` and redeploy;
+the pop-up then says "Pending API approval" and no call is sent. A spec pins the constant, so changing it is
+a deliberate, reviewed act. A switch the backend can flip without a redeploy needs a field on the `/account`
+response: ⬜ not built, ask the backend team.
 
 ## B2. Live evidence, ext-bpepindia2, AIFM Service Role login (2026-12-17, read-only)
 - Login page flow: email, role dropdown (Product Role / AIFM Service Role), OTP. Role string stored after login is exactly `AIFM Service Role`.
@@ -50,7 +48,7 @@ production constant is guarded by a tripwire spec that must be updated deliberat
 - ⬜ CORS allows the app origin (local dev was CORS-blocked after login on other hosts)
 
 ### C2. One supervised real run on Baring (🔒 owner supplies the login and OTP)
-- ⬜ Log in with a Baring AIFM Service Role account, set `switchUserMock` = `real`, reload
+- ⬜ Log in with a Baring AIFM Service Role account, no browser switch is needed
 - ⬜ Network tab: roles list, users list, token call, profile call return 200 with the shapes in the gate doc
 - ⬜ Switch to a harmless test user: banner shows, dashboard loads for that role, logout works
 - ⬜ Return to my account restores the original user; a second open tab reloads on the swap
@@ -65,15 +63,15 @@ production constant is guarded by a tripwire spec that must be updated deliberat
 | Full unit suite: same failures as before, none new | ✅ | 21 failing specs before and after, by name (validators, iframe pipe, pdf viewer, App title): see PR notes |
 | Feature specs green | ✅ | `ng test` over `src/app/switch-user`, interceptors, navbar |
 | Type and template check | ✅ | `ngc` exit 0 |
-| Production build is green and the mock is inert in it | ⬜ | `ng build --configuration production`, then load the app with `localStorage switchUserMock=real` and confirm the pop-up still says "Pending API approval" and no switch request is sent |
+| Production build is green | ⬜ | `ng build --configuration production` |
 | Navbar layout with the extra link at 1440, 1024, 768 | ⬜ | look at it with the role on |
 | Browser pass as another role (no icon, console clean) and as the service role | ⬜ | needs a login for each |
 
 ### C4. Rollout and rollback
-1. **Stage 0 (today):** production off. Local dev can use `mock` or `real`.
-2. **Stage 1:** a staging build with `SWITCH_USER_ENABLED_IN_PRODUCTION = true`, owner's account only, after C1 and C2.
-3. **Stage 2:** production, after the gate passes and C3 is complete.
-4. **Rollback:** set the constant back to `false` and redeploy. The icon is then never shown and no call is sent. (A runtime kill switch needs a backend field such as a flag on the `/account` response: ⬜ not built, ask the backend team.)
+1. **Now:** the feature is on in the code on every host. Deploy to one non-production tenant first and check it as an AIFM Service Role user (roles and users load, a switch works, Return works) and as another role (nothing visible).
+2. **Then** each remaining tenant, production last, after C1 is closed for that tenant's backend.
+3. **Rollback:** set `SWITCH_USER_ENABLED = false` and redeploy. The icon stays (role gate) but the pop-up is inert.
+4. **Not built (decide later):** a backend-driven kill switch, a confirmation step naming the target user, a session time cap.
 5. **Smoke test after every deploy (⬜ to script):** log in as the service role (stored session, never fire an OTP), switch, assert the banner, return, assert the original user is restored.
 
 ## D. Known limits (not defects, but know them)

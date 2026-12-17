@@ -93,19 +93,6 @@ describe('UserSwitchingService', () => {
   describe('once enabled', () => {
     beforeEach(() => setup(true));
 
-    it('is off by default once the dev mock is switched off (production always is)', () => {
-      // The default follows the dev mock switch (switch-user.config.ts); see the dev mock spec.
-      localStorage.setItem('switchUserMock', 'off');
-      try {
-        TestBed.resetTestingModule();
-        TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
-        expect(TestBed.inject(SWITCH_USER_API_ENABLED)).toBeFalse();
-        httpMock = TestBed.inject(HttpTestingController);
-      } finally {
-        localStorage.removeItem('switchUserMock');
-      }
-    });
-
     it('loads roles, trimming blanks and removing duplicates', () => {
       let roles: SwitcherRole[] = [];
       service.getRoles().subscribe((r) => (roles = r));

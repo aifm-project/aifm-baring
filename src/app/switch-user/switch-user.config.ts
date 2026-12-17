@@ -1,16 +1,19 @@
 import { InjectionToken } from '@angular/core';
-import { switchUserApiMode } from './switch-user.rollout';
-
 /**
- * Master switch for every network call the Switch User feature makes: true unless the rollout mode is
- * 'off' (see switch-user.rollout.ts). In a production build it follows SWITCH_USER_ENABLED_IN_PRODUCTION
- * (false until the API Governance Gate has passed on the Baring host: docs/switch-user-api-gate.md).
- * In `ng serve` it is true for the real API (default) or the dev mock (opt-in). While false the services
- * refuse to send any request and the pop-up shows "Pending API approval". Tests override the token.
+ * The one committed switch for the whole Switch User feature, on every host and in every build.
+ * Who SEES and may USE it is a separate rule (switch-user-access.ts): only user_sub_role === 'AIFM Service Role',
+ * and the services refuse everyone else without sending a request.
+ *
+ * ROLLBACK: set this to false and redeploy. The pop-up then says "Pending API approval" and no call is sent.
+ * (A switch the backend can flip without a redeploy needs a field on the /account response: not built yet,
+ * see docs/switch-user-checklist.md.)
  */
+export const SWITCH_USER_ENABLED = true;
+
+/** Master switch for every network call the feature makes. Tests override the token. */
 export const SWITCH_USER_API_ENABLED = new InjectionToken<boolean>('SWITCH_USER_API_ENABLED', {
   providedIn: 'root',
-  factory: () => switchUserApiMode() !== 'off',
+  factory: () => SWITCH_USER_ENABLED,
 });
 
 /** Hard navigation, so every component, cache and store boots under the new identity. */

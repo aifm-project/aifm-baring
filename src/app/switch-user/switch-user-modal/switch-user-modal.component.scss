@@ -120,14 +120,6 @@ $su-focus: 2px solid #122334;
   color: $su-ink;
 }
 
-// Sample-data notice: quiet, but unmistakable that nothing real is happening.
-.su-note--preview {
-  padding: 8px 12px;
-  background: var(--accent-light, #eaf1f7);
-  border-left: 3px solid $su-ink;
-  border-radius: 0 var(--radius-md, 3px) var(--radius-md, 3px) 0;
-}
-
 .su-hint {
   display: block;
   margin-top: 6px;

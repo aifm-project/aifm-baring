@@ -20,7 +20,6 @@ import { Subject, Subscription, of } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
 import { AutofocusDirective } from '../autofocus.directive';
 import { switchErrorMessage } from '../switch-error';
-import { switchUserMockMode } from '../switch-user-dev-mock';
 import { SWITCH_USER_API_ENABLED } from '../switch-user.config';
 import { SwitcherRole, SwitcherUser, UserSwitchingService, roleDisplayName } from '../user-switching.service';
 import { UserSwitchSessionService } from '../user-switch-session.service';
@@ -67,8 +66,6 @@ export class SwitchUserModalComponent {
   /** Read out by screen readers through a polite live region. */
   readonly announcement = signal('');
 
-  /** True while the dev mock answers the calls, so the pop-up can say it is showing sample data. */
-  protected readonly preview = this.apiEnabled && switchUserMockMode() !== null;
 
   /** Role name without its "Role" suffix: "Investor Role" -> "Investor", "KYC_OPS_ROLE" -> "KYC OPS". */
   readonly userNoun = computed(() => {

@@ -59,15 +59,9 @@ Consumer: `aifm-baring` navbar Switch User pop-up. Owner: **unknown, must be nam
 6. Is there, or will there be, a server-side reset endpoint? A server-held original identity would be safer than the per-tab snapshot used here.
 7. Which request-encryption mode does `accounts/user/token` expect?
 
-## 4b. Local dev mock (UX only, not gate evidence)
+## 4b. Local dev mock (REMOVED 2026-12-17)
 
-`src/app/switch-user/switch-user-dev-mock.ts` answers the four calls locally so the whole flow can be
-seen without a real endpoint or user. It is inert unless `isDevMode()` is true and the browser has
-`localStorage.switchUserMock` set (`on`, `slow`, `empty`, `error`, `forbidden`). `SWITCH_USER_API_ENABLED`
-reads the same switch, so the feature is on only while the mock answers; a real request cannot go out in
-that mode. The mock token is the signed-in user's own token and the mock profile keeps that user's real
-guid. It proves UI behaviour only and counts for none of the 12 specialist checks. Before the real API is
-enabled, remove it from `app.config.ts`.
+The dev mock and its localStorage switch were deleted: the owner wants real users only. `ng serve` uses the real API.
 
 ## 4c. Observed contract on demov2 (2026-12-17, evidence for the gate, NOT proof for Baring)
 
@@ -100,10 +94,10 @@ modal host, and the banner tag in `authenticated/layout/layout.component.ts`; th
 that reads `SKIP_LOGOUT_ON_401` is harmless to keep.
 
 
-## 4d. Rollout modes (2026-12-17)
+## 4d. Rollout (2026-12-17, owner decision)
 
-`src/app/switch-user/switch-user.rollout.ts` decides how the API is reached: production follows the
-committed constant `SWITCH_USER_ENABLED_IN_PRODUCTION` (false); a stored browser value can never turn it on.
-`ng serve` defaults to the mock; `localStorage switchUserMock=real` sends calls to the real backend.
-Lookups also refuse any caller whose `user_sub_role` is not exactly `AIFM Service Role`, sending no request.
-A runtime kill switch needs a backend field and is not built. See `docs/switch-user-checklist.md`.
+`SWITCH_USER_ENABLED = true` (`src/app/switch-user/switch-user.config.ts`) turns the feature on for every host and
+build; the owner decided this explicitly, overriding the council's earlier host-by-host advice. The role gate
+(exact `AIFM Service Role`) and the in-service role refusal remain. The gate items in section 3 that need the
+backend (403 for non-service callers, cross-tenant refusal, token lifetime and revocation, audit log) are
+still unverified on Baring hosts. Rollback: set the constant to false and redeploy.

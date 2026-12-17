@@ -29,10 +29,6 @@
             <p class="su-note" role="status">
               Pending API approval. You will be able to view the app as another user from here.
             </p>
-          } @else if (preview) {
-            <p class="su-note su-note--preview" role="status">
-              <strong>Preview:</strong> sample users only. No other account is signed in.
-            </p>
           }
           <form id="su-form" class="su-form" novalidate (ngSubmit)="switchUser()">
               <div class="mb-3">
